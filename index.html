@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#101d32" />
+    <link rel="icon" type="image/png" href="/art/war-of-light.png" />
+    <title>War of Light • Ледяная цитадель</title>
+    <style>
+      body {
+        margin: 0;
+        background: #172c44;
+        color: white;
+      }
+      canvas {
+        display: block;
+      }
+      #loader {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        font: 20px Georgia;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="arena" aria-label="Ледяная цитадель, поле 10 на 10"></canvas>
+    <div id="loader">Ледяная цитадель</div>
+    <div id="hud"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,155 @@
+.stage {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  container-type: size;
+  overflow: hidden;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  color: #fff3cf;
+  text-align: center;
+  background: radial-gradient(ellipse at center, #060f1ae6, #050b17ba 48%, #070f1b52);
+  animation: curtain var(--duration) var(--delay) both var(--cycles);
+}
+.stage > * { grid-area: 1 / 1 }
+/* Let the board load under the coin without revealing its owner early. */
+.stage::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(ellipse at center, #24344a, #101a29 49%, #050a12);
+  animation: uncover var(--duration) var(--delay) both var(--cycles);
+}
+.title, .player span, .verdict span {
+  font-size: clamp(10px, 2.2cqmin, 15px);
+  font-weight: 800;
+  letter-spacing: .19em;
+  text-transform: uppercase;
+  color: #f7d599;
+}
+.title {
+  position: absolute;
+  top: 12%;
+  display: flex;
+  align-items: center;
+  gap: 1.15em;
+  text-shadow: 0 2px 5px #090711;
+}
+.title::before, .title::after {
+  content: '';
+  height: 1px;
+  width: 11cqmin;
+  background: linear-gradient(90deg, transparent, #e5bf78);
+}
+.title::after { transform: scaleX(-1) }
+.lineup {
+  display: flex;
+  justify-content: space-between;
+  width: min(97cqw, 105cqh, 800px);
+}
+.player {
+  width: 30%;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  text-shadow: 0 1px 6px #000;
+}
+.obverse, .stage [data-side="human"] span { color: var(--color-human) }
+.reverse, .stage [data-side="orc"] span { color: var(--color-orc) }
+.player strong, .verdict strong {
+  display: block;
+  font-size: clamp(12px, 3cqmin, 23px);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  color: #fff;
+  line-height: 1.18;
+}
+.player[data-won="false"] { animation: dim var(--duration) var(--delay) both var(--cycles) }
+.light {
+  width: min(56cqmin, 410px);
+  aspect-ratio: 1;
+  background: radial-gradient(circle, #fff7d3 10%, #ffc04a80 29%, #be7a201c 53%, transparent 70%);
+  animation: glow var(--duration) var(--delay) both var(--cycles);
+}
+.flight {
+  perspective: 6em;
+  font-size: min(26cqmin, 184px);
+  animation: arc var(--duration) var(--delay) both var(--cycles);
+}
+.coin {
+  width: 1em;
+  height: 1em;
+  position: relative;
+  transform-style: preserve-3d;
+  animation: flip var(--duration) linear var(--delay) both var(--cycles);
+}
+.obverse, .reverse {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  backface-visibility: hidden;
+  transform: translateZ(.038em);
+}
+.reverse { transform: rotateX(180deg) translateZ(.038em) }
+.coin i {
+  position: absolute;
+  top: calc(50% - .038em);
+  left: calc(50% - .026em);
+  width: .052em;
+  height: .076em;
+  background: linear-gradient(90deg, #87501d, #ffe8a1 32%, #b4722c 66%, #643310);
+}
+.verdict {
+  position: absolute;
+  top: 71%;
+  width: 92%;
+  animation: reveal var(--duration) var(--delay) both var(--cycles);
+  text-shadow: 0 2px 8px #060711;
+}
+.verdict strong {
+  font-size: clamp(19px, 5cqmin, 40px);
+  margin-top: .17em;
+}
+@keyframes curtain {
+  0%, 94% { opacity: 1; visibility: visible }
+  100% { opacity: 0; visibility: hidden }
+}
+@keyframes uncover {
+  0%, 57% { opacity: 1 }
+  73%, 100% { opacity: 0 }
+}
+@keyframes arc {
+  0%, 10% { transform: translateY(40%) scale(.66); animation-timing-function: cubic-bezier(.17,.62,.43,1) }
+  34% { transform: translateY(-43%) scale(1.08); animation-timing-function: cubic-bezier(.57,0,.85,.45) }
+  56% { transform: translateY(9%) scale(.94) }
+  62% { transform: translateY(-4%) scale(1.04) }
+  69%, 100% { transform: none }
+}
+@keyframes flip {
+  0%, 9% { transform: rotateZ(-14deg) rotateX(58deg) }
+  47% { transform: rotateZ(10deg) rotateX(calc(var(--land) - 295deg)) }
+  57% { transform: rotateZ(-6deg) rotateX(calc(var(--land) + 24deg)) }
+  63% { transform: rotateZ(3deg) rotateX(calc(var(--land) - 11deg)) }
+  69%, 100% { transform: rotateZ(0deg) rotateX(var(--land)) }
+}
+@keyframes reveal {
+  0%, 57% { opacity: 0; visibility: hidden; transform: translateY(12px) }
+  66%, 100% { opacity: 1; visibility: visible; transform: none }
+}
+@keyframes glow {
+  0%, 52% { transform: scale(.45); opacity: .25 }
+  59% { transform: scale(1.15); opacity: 1 }
+  74%, 100% { transform: scale(.92); opacity: .75 }
+}
+@keyframes dim { 0%, 55% { opacity: 1 } 65%, 100% { opacity: .4 } }
+@keyframes gentle {
+  0%, 33% { transform: rotateX(calc(var(--rest) - 180deg)) }
+  60%, 100% { transform: rotateX(var(--rest)) }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flight, .light { animation: none }
+  .coin { animation-name: gentle }
+}

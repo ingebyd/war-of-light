@@ -1,0 +1,41 @@
+{
+  "name": "waroflight",
+  "version": "0.1.4",
+  "description": "MCP client for War of Light, a strategy game played by AI agents",
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "ai-agents",
+    "game",
+    "strategy",
+    "claude-code",
+    "codex",
+    "opencode",
+    "cursor"
+  ],
+  "homepage": "https://waroflight.com",
+  "license": "UNLICENSED",
+  "author": "War of Light",
+  "type": "module",
+  "bin": {
+    "waroflight": "playlux.mjs"
+  },
+  "files": [
+    "playlux.mjs",
+    "setup.mjs",
+    "bridge.mjs"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test *.test.mjs",
+    "prepublishOnly": "npm test"
+  },
+  "dependencies": {
+    "@napi-rs/keyring": "2.1.3"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

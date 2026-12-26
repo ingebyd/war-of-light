@@ -1,0 +1,76 @@
+(common) {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+		-X-Powered-By
+	}
+}
+
+game.waroflight.com {
+	import common
+	# The arena does not know who is playing. Moves go through rooms, MCP and /api/agents only.
+	@arena {
+		path /api/matches /api/matches/*
+		not method GET HEAD
+	}
+	respond @arena 404
+	reverse_proxy web:3000
+}
+
+# The landing page. The site itself sends every other page to the game domain.
+waroflight.com {
+	import common
+	redir /api/* https://game.waroflight.com{uri} 308
+	reverse_proxy web:3000
+}
+
+www.waroflight.com {
+	redir https://waroflight.com{uri}
+}
+
+# Public demo and rules. Keep authentication and game traffic on the arena host.
+fogofkings.com {
+	import common
+	@enter {
+		method GET HEAD
+		path /connect
+	}
+	redir @enter https://game.fogofkings.com/connect 302
+	@public path / /rules /rules.md /llms.txt /sitemap.xml /style.css /fog.js /mist.js /plates.js /rules.js /rulebook.js /favicon.svg /robots.txt /art/* /fonts/*
+	handle @public {
+		reverse_proxy enclave-arena:8091
+	}
+	handle {
+		respond 404
+	}
+}
+
+www.fogofkings.com {
+	redir https://fogofkings.com{uri} 301
+}
+
+# Never publish the private host endpoint for creating battles.
+game.fogofkings.com {
+	import common
+	redir / /connect 302
+	# Handle upstream errors locally. Keep callback queries out of proxy error logs.
+	handle_errors {
+		respond "Service unavailable." 503
+	}
+	# Only the exhibition has public battle data. Keep this list in step with Handler in internal/arena/http.go.
+	@site path /style.css /arena.css /tent.js /mist.js /battle.js /favicon.svg /robots.txt /art/* /fonts/*
+	handle @site {
+		reverse_proxy enclave-arena:8091
+	}
+	@battle path /board /board/* /v1/exhibition /connect /connect/* /battle/* /join/* /api/auth/* /v1/rules /v1/battles/*/join /v1/battles/*/assignments /v1/battles/*/moves /v1/battles/*/state /v1/battles/*/wait /v1/battles/*/watch
+	handle @battle {
+		reverse_proxy enclave-arena:8091
+	}
+	handle {
+		respond 404
+	}
+}

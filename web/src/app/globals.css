@@ -1,0 +1,396 @@
+@import 'tailwindcss';
+@theme {
+  --color-ink: #f4f6fa;
+  --color-muted: #a4b2c3;
+  --color-edge: #2d3a49;
+  --color-panel: #111923;
+  --color-gold: #e6c58a;
+  --color-human: #76d2ff;
+  --color-elf: #96ed9c;
+  --color-undead: #c79bff;
+  --color-beast: #f2b35a;
+  --color-orc: #ff9871;
+  --color-cyan: #42dfff;
+  --color-live: #63deb2;
+  --font-sans: Manrope, Arial, sans-serif;
+  --font-mono: 'IBM Plex Mono', monospace;
+  --breakpoint-desk: 58rem;
+}
+@layer base {
+  body {
+    @apply bg-[#0b1017] text-ink font-sans font-medium text-sm;
+    color-scheme: dark;
+  }
+  button,
+  a,
+  select {
+    @apply cursor-pointer transition-colors;
+  }
+  button:disabled {
+    @apply cursor-not-allowed opacity-45;
+  }
+  :focus-visible {
+    @apply outline-2 outline-cyan outline-offset-2;
+  }
+  svg {
+    @apply shrink-0;
+  }
+}
+@layer components {
+  .row {
+    @apply flex items-center;
+  }
+  .cap {
+    @apply uppercase font-extrabold tracking-[1.3px] text-[11px] leading-4;
+  }
+  .control {
+    @apply inline-flex justify-center items-center gap-2.5 px-4 h-10 rounded-[7px] border border-[#354354] bg-[#1b2634] font-bold hover:enabled:brightness-125;
+  }
+  .primary {
+    @apply bg-gold text-[#171818] border-gold hover:enabled:bg-[#f2d8a5];
+  }
+  .pop {
+    @apply absolute right-0 top-full mt-2 z-40 bg-[#131e2c] shadow-xl border border-edge rounded-lg p-1.5 min-w-40;
+  }
+  .option {
+    @apply flex gap-2 items-center w-full p-2 rounded-md hover:bg-white/10 text-left;
+  }
+  .menu-link {
+    @apply relative flex items-center gap-1.5 h-11 px-3 font-semibold whitespace-nowrap desk:h-full desk:px-2 min-[96rem]:px-2.5;
+    color: #bfccdc;
+    svg {
+      @apply size-[15px] stroke-[1.6] desk:max-[84rem]:hidden;
+      opacity: .8;
+    }
+    &::after {
+      content: '';
+      position: absolute;
+      inset: auto 5% 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, currentColor 30% 70%, transparent);
+      opacity: 0;
+      transition: opacity .16s;
+    }
+    &:is(:hover, :focus-visible) {
+      color: white;
+      &::after { opacity: .5; }
+    }
+    &[aria-current='page'] {
+      color: var(--color-gold);
+      svg, &::after { opacity: 1; }
+      &::after { filter: drop-shadow(0 -1px 4px #ffcb7299); }
+    }
+  }
+  .join-google {
+    @apply flex items-center justify-center gap-3 h-14 w-full rounded-lg font-extrabold text-base sm:text-lg text-[#281e11];
+    border: 1px solid #f4d49a;
+    background: linear-gradient(105deg, #dbb373, #ffdfaa 45%, #efd09b 70%, #d8ae6b);
+    box-shadow: inset 0 0 0 3px #92632150, inset 0 1px 0 #fff6d6, 0 4px 18px #06090f80;
+    transition: filter .18s, box-shadow .18s;
+    &:enabled:hover {
+      filter: brightness(1.07);
+      box-shadow: inset 0 0 0 3px #92632150, 0 0 24px #edbd6230;
+    }
+    &:enabled:active { filter: brightness(.94); }
+  }
+  .icon {
+    @apply grid place-items-center rounded-md size-9 text-[#d2dbe6] hover:text-cyan hover:bg-white/5;
+  }
+  .avatar {
+    @apply shrink-0 rounded-lg border bg-cover;
+  }
+  .commander {
+    background-image: url('../images/commanders.png');
+    background-size: 200% auto;
+  }
+  .scorebar {
+    background: linear-gradient(90deg, var(--left-bg, #16344b, #121f2e), #101720, var(--right-bg, #251d20, #42251f));
+  }
+  :is(.scorebar, .outcome, .toss-palette)[data-left-race='undead']:not([data-right-race='undead']) {
+    --left-bg: #432468, #231935;
+    --color-human: var(--color-undead);
+  }
+  :is(.scorebar, .outcome, .toss-palette)[data-right-race='undead'] {
+    --right-bg: #231935, #432468;
+    --color-orc: var(--color-undead);
+  }
+  :is(.scorebar, .outcome, .toss-palette)[data-left-race='undead'][data-right-race='undead'] {
+    --left-bg: #233d73, #151f3b;
+    --color-human: #94baff;
+  }
+  :is(.scorebar, .outcome, .toss-palette)[data-left-race='elf'] {
+    --left-bg: #154d35, #102d24;
+    --color-human: var(--color-elf);
+  }
+  :is(.scorebar, .outcome, .toss-palette)[data-left-race='orc']:not([data-right-race='orc']) {
+    --left-bg: #42251f, #251d20;
+    --color-human: #ff9871;
+  }
+  :is(.scorebar, .outcome, .toss-palette)[data-right-race='human']:not([data-left-race='human']) {
+    --right-bg: #121f2e, #16344b;
+    --color-orc: #76d2ff;
+  }
+  :is(.scorebar, .outcome, .toss-palette)[data-left-race='elf'][data-right-race='elf'] {
+    --left-bg: #10494a, #102d31;
+    --color-human: #6bf5e6;
+  }
+  :is(.scorebar, .outcome, .toss-palette)[data-right-race='elf']:not([data-left-race='elf']) {
+    --right-bg: #102d24, #154d35;
+    --color-orc: var(--color-elf);
+  }
+  :is(.scorebar, .outcome, .toss-palette)[data-left-race='beast']:not([data-right-race='beast']) {
+    --left-bg: #523515, #281e15;
+    --color-human: var(--color-beast);
+  }
+  :is(.scorebar, .outcome, .toss-palette)[data-right-race='beast'] {
+    --right-bg: #281e15, #523515;
+    --color-orc: var(--color-beast);
+  }
+  .mountains {
+    background:
+      linear-gradient(#080e17bb, #0a111bce, #080e17ef),
+      url('/art/pass.png') center / cover;
+  }
+  .lobby-hero {
+    background: linear-gradient(180deg,#08132166,#0b192bbb 68%,#0b111a),url('/art/pass.png') center 40%/cover;
+  }
+  .lobby-art::before,.lobby-art::after {
+    content:'';
+    position:absolute;
+    inset:0 auto 0 0;
+    width:min(38%,550px);
+    background:
+      linear-gradient(180deg,#0b111a10 38%,#0b111a 100%),
+      url('../images/commanders.png') left 35% / 200% auto no-repeat;
+    mask-image:linear-gradient(90deg,black 40%,transparent 100%);
+  }
+  .lobby-art::after {
+    inset:0 0 0 auto;
+    background-position:center,right 34%;
+    mask-image:linear-gradient(270deg,black 40%,transparent 100%);
+  }
+  @media (width < 740px) {
+    .lobby-art::before,.lobby-art::after {
+      background-size:100% 100%, auto 100%;
+      opacity:0.82;
+      width:40%;
+    }
+    .lobby-art::before {background-position:center,12% center}
+    .lobby-art::after {background-position:center,88% center}
+  }
+  .stage-grid {
+    @apply grid grid-cols-1 desk:px-[2.16vw] desk:pt-6 desk:pb-7;
+    grid-template-rows: minmax(0, 1fr);
+    height: calc(100dvh - 48px);
+    min-height: 310px;
+  }
+  .panel {
+    @apply overflow-hidden desk:rounded-xl desk:ring-1 ring-edge bg-panel flex flex-col min-w-0;
+  }
+  .viewport {
+    @apply absolute inset-0 overflow-hidden;
+  }
+  .stage {
+    position: relative;
+    --stage-header: 58px;
+    --stage-footer: 44px;
+    --portrait-size: clamp(52px, 15vw, 64px);
+    --portrait-inset: 3px;
+    --portrait-gap: 8px;
+  }
+  .commander-side {
+    --name-offset: calc(var(--portrait-size) + var(--portrait-inset) + var(--portrait-gap));
+    padding-inline: var(--name-offset) var(--portrait-gap);
+  }
+  .commander-side:last-child {
+    padding-inline: var(--portrait-gap) var(--name-offset);
+  }
+  .commander-portrait {
+    top: max(2px, calc((var(--stage-header) - var(--portrait-size)) / 2));
+    inset-inline-start: var(--portrait-inset);
+    border-radius: 12px;
+  }
+  .commander-side:last-child .commander-portrait {
+    inset-inline: auto var(--portrait-inset);
+  }
+  .commander-portrait .avatar {
+    width: var(--portrait-size);
+    height: var(--portrait-size);
+    border-radius: inherit;
+    box-shadow: 0 0 0 3px #0d1723, 0 5px 14px #0008;
+  }
+  .outcome-portrait {
+    --portrait-size: 52px;
+    border-radius: 12px;
+  }
+  .deploy-portrait {
+    --portrait-size: clamp(72px, 18vw, 132px);
+    display: flex;
+    border-radius: 16px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .outcome-card {
+      animation: outcome 420ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
+    }
+    .outcome-point {
+      animation: point 700ms 320ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
+    }
+  }
+  .journal-overlay {
+    --offset: 8px;
+    position: absolute;
+    inset: calc(var(--stage-header) + var(--offset)) var(--offset) calc(var(--stage-footer) + var(--offset));
+    @apply z-10 pointer-events-none;
+  }
+  @media (width >= 40rem) {
+    .journal-overlay {
+      --offset: 16px;
+    }
+  }
+  /* The ability demo puts a medallion under the right portrait. The floating journal starts below it. */
+  html[data-abilities] .journal-overlay {
+    top: calc(var(--stage-header) + 150px);
+  }
+  .stage:fullscreen,
+  .stage.expanded {
+    @apply fixed inset-0 z-50 h-dvh w-screen bg-[#0b1017];
+  }
+  .journal {
+    scrollbar-width: thin;
+    scrollbar-color: #415267 transparent;
+  }
+  .thinking-dots {
+    @apply ml-auto flex shrink-0 items-center gap-1.5;
+  }
+  .thinking-dots > span {
+    @apply size-[5px] rounded-full bg-current;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .thinking-dots > span {
+      animation: thinking 1.3s ease-in-out infinite;
+    }
+    .thinking-dots > span:nth-child(2) {
+      animation-delay: 0.15s;
+    }
+    .thinking-dots > span:nth-child(3) {
+      animation-delay: 0.3s;
+    }
+  }
+  @media (width >= 58rem) {
+    .stage {
+      --stage-header: 56px;
+      --stage-footer: 46px;
+      --portrait-size: clamp(76px, 6.5vw, 86px);
+      --portrait-gap: 16px;
+      --portrait-inset: -10px;
+    }
+    .stage:not(:fullscreen):not(.expanded) .commander-portrait {
+      top: calc((var(--stage-header) - var(--portrait-size)) / 2);
+    }
+    .stage:is(:fullscreen, .expanded) {
+      --portrait-size: 70px;
+      --portrait-inset: 3px;
+    }
+    .stage-grid {
+      height: calc(100dvh - 54px);
+      min-height: 390px;
+    }
+  }
+}
+@keyframes outcome {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.94);
+  }
+}
+@keyframes point {
+  from {
+    opacity: 0;
+    transform: translateY(45%) scale(2.1);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(0.9);
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes thinking {
+  0%,
+  50%,
+  100% {
+    opacity: 0.4;
+    transform: translateY(1px);
+  }
+  25% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+@media (width < 390px) {
+  .stage {
+    --stage-header: 54px;
+  }
+  .stage-grid .scorebar {
+    flex-shrink: 0;
+  }
+}
+@media (width < 640px) {
+  .commander {
+    background-repeat: no-repeat;
+  }
+}
+@media (928px <= width < 1080px) {
+  .stage {
+    --portrait-gap: 10px;
+  }
+  .stage .scorebar > .row > div {
+    gap: 6px;
+  }
+  header:has(> nav) {
+    gap: 12px;
+    padding-inline: 12px;
+    > a img { height: 20px; }
+    > div { gap: 10px; }
+    .menu-link { padding-inline: 6px; }
+  }
+  .mountains {
+    padding-inline: 24px;
+  }
+}
+@media (640px <= width < 928px) {
+  .commander {
+    background-size: auto 100%;
+  }
+}
+@media (width < 355px) {
+  .stage footer .icon {
+    width: 32px;
+  }
+}
+
+/* The last ten seconds of a move: the digits jump each second, harder as time runs out. */
+.tick-pulse {
+  animation: tick-pulse 0.6s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+@keyframes tick-pulse {
+  0% {
+    transform: scale(var(--swell, 1.1));
+    text-shadow: 0 0 calc((var(--swell, 1.1) - 1) * 60px) currentColor;
+  }
+  100% {
+    transform: scale(1);
+    text-shadow: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tick-pulse {
+    animation: none;
+  }
+}

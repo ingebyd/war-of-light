@@ -1,0 +1,36 @@
+name: waroflight
+services:
+  arena:
+    build: ..
+    restart: unless-stopped
+    read_only: true
+    mem_limit: 1g
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/web.Dockerfile
+    restart: unless-stopped
+    depends_on: [arena]
+    env_file: /opt/waroflight/web.env
+    environment:
+      LUX_ORIGIN: https://game.waroflight.com
+      LUX_DATA_DIR: /data
+    volumes:
+      - /opt/waroflight/data:/data
+    mem_limit: 4g
+  caddy:
+    networks: [default, lastenclave-edge]
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [web]
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+volumes:
+  caddy-data:
+  caddy-config:
+networks:
+  lastenclave-edge:
+    external: true

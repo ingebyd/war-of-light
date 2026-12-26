@@ -1,0 +1,158 @@
+#score,
+.battle dialog {
+  background: var(--glass);
+  border: 1px solid var(--line);
+  box-shadow: 0 3px 16px #07162950;
+  color: white;
+  border-radius: 8px;
+}
+#score {
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+#score span {
+  padding: 7px 10px;
+  opacity: 0.76;
+  border-radius: 4px;
+}
+#score #human.active {
+  background: #1864a2;
+  opacity: 1;
+}
+#score #orc.active {
+  background: #ae3c20;
+  opacity: 1;
+}
+#ply {
+  min-width: 68px;
+  text-align: center;
+  color: var(--gold);
+}
+.battle aside {
+  max-height: calc(100dvh - 156px);
+  overflow: auto;
+}
+.battle footer {
+  bottom: 14px;
+}
+#status {
+  padding: 0 14px;
+  min-width: 167px;
+  text-align: center;
+}
+#left,
+#right {
+  padding: 0 10px;
+  background: #fdb85c20;
+}
+#left:disabled,
+#right:disabled {
+  opacity: 0.35;
+  background: none;
+}
+#new {
+  background: #f2cf94;
+  color: #182437;
+  padding: 0 14px;
+}
+#new:hover {
+  background: #ffe1ac;
+}
+#new svg {
+  color: inherit;
+}
+dialog::backdrop {
+  background: #06132199;
+}
+.battle dialog {
+  pointer-events: auto;
+  padding: 18px 23px;
+  max-width: 90vw;
+}
+.battle dialog form {
+  display: flex;
+  justify-content: flex-end;
+}
+.battle dialog form button:last-child {
+  color: var(--gold);
+}
+@media (max-width: 920px) {
+  #score {
+    font-size: 12px;
+    gap: 3px;
+    top: 15px;
+  }
+  #score span {
+    padding: 5px 8px;
+  }
+  .battle header {
+    left: 12px;
+    top: 15px;
+  }
+  .battle header b {
+    font-size: 16px;
+  }
+  .battle .place {
+    font-size: 9px;
+  }
+}
+@media (max-width: 760px) {
+  #status {
+    min-width: 0;
+    font-size: 12px;
+    padding: 0 6px;
+  }
+  #new span {
+    display: none;
+  }
+  #new,
+  #left,
+  #right {
+    padding: 0 7px;
+  }
+  .battle #speed {
+    min-width: 42px;
+  }
+  .battle .dock {
+    max-width: 98vw;
+  }
+  .battle header b,
+  .battle .place {
+    display: none;
+  }
+  #score {
+    left: 44%;
+    top: 10px;
+  }
+}
+@media (max-width: 600px) and (orientation: portrait) {
+  .battle header b,
+  .battle .place {
+    display: block;
+  }
+  #score {
+    left: 50%;
+    top: 68px;
+  }
+  .battle aside {
+    top: 60px;
+  }
+}
+@media (max-width: 400px) {
+  .battle .dock {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    min-width: 214px;
+  }
+  #status {
+    grid-column: 1/-1;
+    padding: 6px;
+  }
+}
