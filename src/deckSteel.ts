@@ -2,7 +2,7 @@ import * as T from 'three'
 import { noise } from './crucible'
 import { half, mat } from './shapes'
 
-// The painted foundry background stays fixed to the screen. Approximate the
+// The distant foundry is outside the reflection pass. Approximate the
 // overhead skylights and the hot rim in world space so reflections travel with
 // the view without reflecting any of the board or the UI back into the plates.
 export function deckSteel(map: T.Texture) {

@@ -6,46 +6,6 @@ import { size } from './optics'
 import { cornerOffset, frieze, inlay, mountCorner, mountProp, type FrameParts } from './realmParts'
 import { bake, box, cyl, group, half, halo, mat, mesh, pi } from './shapes'
 
-function woods(scene: T.Scene, sky: T.Texture, time: T.IUniform<number>) {
-  const backdrop = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({
-    uniforms: { forest: { value: sky }, transform: { value: sky.matrix }, time },
-    depthWrite: false,
-    vertexShader: `
-      varying vec2 coord;
-      uniform mat3 transform;
-      void main() {
-        coord = (transform * vec3(uv,1.)).xy;
-        gl_Position = vec4(position.xy,1.,1.);
-      }`,
-    fragmentShader: noise + `
-      uniform sampler2D forest;
-      uniform float time;
-      varying vec2 coord;
-      float eyes(vec2 at, float phase) {
-        vec2 d=coord-at;
-        d.x=abs(d.x)-.0042;
-        d.y-=d.x*.46;
-        float r=length(d*vec2(690.,1050.));
-        float gaze=smoothstep(-.4,.42,sin(time*.51+phase));
-        float blink=smoothstep(-1.,-.965,cos(2.3*time+phase));
-        return (exp(-r*r)+.10*exp(-r*.31))*gaze*blink;
-      }
-      void main() {
-        vec3 col=texture2D(forest,coord).rgb;
-        float fog=grain(vec3(coord*vec2(6.,12.)-vec2(time*.042,0.),time*.047));
-        col+=vec3(.023,.041,.05)*fog*fog*(1.-smoothstep(.34,.8,coord.y));
-        float watch=eyes(vec2(.068,.81),1.)+eyes(vec2(.91,.826),4.)+eyes(vec2(.153,.89),.1);
-        gl_FragColor=vec4(col+vec3(1.8,.51,.05)*watch,1.);
-        #include <colorspace_fragment>
-      }`,
-  }))
-  backdrop.frustumCulled = false
-  backdrop.renderOrder = -1
-  backdrop.onBeforeRender = () => sky.updateMatrix()
-  scene.background = null
-  scene.add(backdrop)
-}
-
 // Each quadrant contains a different end-grain cut. Keep a gutter around it for mip filtering.
 function oakFloor(scene: T.Scene, atlas: T.Texture) {
   const g = stoneSlabs()
@@ -95,9 +55,8 @@ function smoke(time: T.IUniform<number>, phase: number) {
   })
 }
 
-export function packHollow(scene: T.Scene, sky: T.Texture, oak: T.Texture, parts: FrameParts) {
+export function packHollow(scene: T.Scene, oak: T.Texture, parts: FrameParts) {
   const time = { value: 0 }
-  woods(scene, sky, time)
   oakFloor(scene, oak)
   const { crest, panel, corner } = parts
   if (crest) inlay(crest, time, 'eyes')

@@ -7,6 +7,7 @@ import { loadFoundryModels } from './foundryModels'
 import { loadFrameParts } from './realmParts'
 import { factionBoard } from './arenaModels'
 import type { ArenaMap } from './arenaMap'
+import { arenaSky } from './arenaSky'
 import { indicatorLayer } from './mirrorIndicators'
 
 export async function battlefield(canvas: HTMLCanvasElement, embedded = false, map: ArenaMap = 'whitePass') {
@@ -64,7 +65,7 @@ export async function battlefield(canvas: HTMLCanvasElement, embedded = false, m
       return t
     }),
   )
-  scene.background = pass
+  const backdrop = arenaSky(scene, pass, map, pivot)
   const meadow = await bank
   if (meadow) {
     meadow.scene.traverse((object) => {
@@ -76,8 +77,8 @@ export async function battlefield(canvas: HTMLCanvasElement, embedded = false, m
     })
     scene.add(meadow.scene)
   }
-  const weather = hollow
-    ? (await import('./hollow')).packHollow(scene, pass, slate, await frame!)
+  const boardWeather = hollow
+    ? (await import('./hollow')).packHollow(scene, slate, await frame!)
     : veil
       ? await (await import('./necropolis')).necropolis(scene, await frame!)
       : ice
@@ -86,6 +87,10 @@ export async function battlefield(canvas: HTMLCanvasElement, embedded = false, m
   let overhead = false
   // 1 looks from the first ranks, -1 from the opposite edge of the board.
   let home = 1
+  function weather(time: number, dt: number) {
+    backdrop(time, camera.position, fitDistance(false))
+    boardWeather(time, dt)
+  }
   let dolly: ((dt: number) => void) | undefined
   const stopDolly = () => {
     dolly = undefined
