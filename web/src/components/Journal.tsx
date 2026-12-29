@@ -20,6 +20,7 @@ import { portraitUrl, reaction, type Hero, type Mood } from '../warriors'
 import { RankBadge } from './RankBadge'
 import { PieceIcon } from './Board'
 import { destroyed } from '../destroyed'
+import type { revealed } from '../reveal'
 import { loadJournal, saveJournal, type JournalMode } from '../layout'
 
 export function Avatar({
@@ -147,7 +148,8 @@ function Remark({
   )
 }
 
-export function Journal({ room }: { room: Room }) {
+type Reveal = ReturnType<typeof revealed>
+export function Journal({ room, reveal }: { room: Room; reveal: Reveal }) {
   const t = useTranslations()
   const [mode, setMode] = useState<JournalMode | null>(null)
   const [fits, setFits] = useState(false)
@@ -309,13 +311,13 @@ export function Journal({ room }: { room: Room }) {
               <Minus size={19} />
             </button>
           </div>
-          <Log key={room.match!.id} room={room} docked={docked} />
+          <Log key={room.match!.id} room={room} reveal={reveal} docked={docked} />
         </aside>
       )}
     </div>
   )
 }
-function Log({ room: r, docked }: { room: Room; docked: boolean }) {
+function Log({ room: r, reveal, docked }: { room: Room; reveal: Reveal; docked: boolean }) {
   const t = useTranslations(),
     locale = useLocale(),
     m = r.match!
@@ -331,7 +333,7 @@ function Log({ room: r, docked }: { room: Room; docked: boolean }) {
     const size = new ResizeObserver(scroll)
     size.observe(el)
     return () => size.disconnect()
-  }, [m.ply, m.id])
+  }, [reveal.moves, reveal.outcomes, m.id])
   const orc = m.side === 'orc'
   const thinking = !!thinkingSide(r)
   const winner = winnerOf(r)
@@ -379,15 +381,16 @@ function Log({ room: r, docked }: { room: Room; docked: boolean }) {
             <Loss turn={m.last!} room={r} />
             {line(5)}
           </>
-        ) : r.turns.length ? (
-          r.turns.map((turn, i) => {
+        ) : reveal.moves ? (
+          r.turns.slice(0, reveal.moves).map((turn, i) => {
             const end = turn.shot.end
             const target = turn.shot.points.at(-1)!
+            const shown = i < reveal.outcomes
             return (
               <div key={i} className="flex flex-col gap-2 shrink-0">
                 <Event turn={turn} number={i + 1} />
-                <Loss turn={turn} room={r} />
-                {isPass(turn) ? null : r.options.remarks && (!r.mcp?.[turn.side] || r.remarks?.[i]) ? (
+                {shown && <Loss turn={turn} room={r} />}
+                {!shown || isPass(turn) ? null : r.options.remarks && (!r.mcp?.[turn.side] || r.remarks?.[i]) ? (
                   <Remark
                     room={r}
                     side={turn.side}

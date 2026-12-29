@@ -43,6 +43,7 @@ import { Outcome } from './Outcome'
 import { Toss } from './Toss'
 import { pairedModels } from '../models'
 import { loadTop, saveTop } from '../layout'
+import { revealed } from '../reveal'
 import opening from '../opening'
 
 function clock(ms: number) {
@@ -349,10 +350,16 @@ export function Arena({
     cameraMode('free')
     setDisplay(next)
   }
-  const [hit, onHit] = useState<Match>()
+  const [hit, setHit] = useState<Match>()
+  // Unlike the flash in the header, this one stays until the next hit.
+  const [landed, land] = useState<Match>()
+  const onHit = useCallback((match: Match) => {
+    setHit(match)
+    land(match)
+  }, [])
   useEffect(() => {
     if (!hit) return
-    const timeout = setTimeout(() => onHit(undefined), 2200)
+    const timeout = setTimeout(() => setHit(undefined), 2200)
     return () => clearTimeout(timeout)
   }, [hit])
   // The warrior does not wait for its player. Show the move it made while the player was still choosing.
@@ -855,7 +862,7 @@ export function Arena({
             </div>
           </footer>
         </div>
-        {!hideJournal && <Journal room={shown} />}
+        {!hideJournal && <Journal room={shown} reveal={revealed(m, expired === m.id ? undefined : settled, landed)} />}
         {yielding && surrender && !over && (
           <Modal title={t('Surrender.title')} close={() => setYielding(false)}>
             <p>
