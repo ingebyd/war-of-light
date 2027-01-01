@@ -21,7 +21,7 @@ import { RankBadge } from './RankBadge'
 import { PieceIcon } from './Board'
 import { destroyed } from '../destroyed'
 import type { revealed } from '../reveal'
-import { loadJournal, saveJournal, type JournalMode } from '../layout'
+import { loadJournal, saveJournal, type JournalMode, type LogPlace } from '../layout'
 
 export function Avatar({
   side,
@@ -149,7 +149,16 @@ function Remark({
 }
 
 type Reveal = ReturnType<typeof revealed>
-export function Journal({ room, reveal }: { room: Room; reveal: Reveal }) {
+export function Journal({
+  room,
+  reveal,
+  onPlace,
+}: {
+  room: Room
+  reveal: Reveal
+  // Tells where the floating log stands, or nothing while it is docked beside the board.
+  onPlace?: (place?: LogPlace) => void
+}) {
   const t = useTranslations()
   const [mode, setMode] = useState<JournalMode | null>(null)
   const [fits, setFits] = useState(false)
@@ -208,6 +217,22 @@ export function Journal({ room, reveal }: { room: Room; reveal: Reveal }) {
     setSeen({ id: match.id, ply: match.ply })
     place('hidden')
   }
+  useLayoutEffect(() => {
+    if (!onPlace) return
+    const box = docked ? undefined : area.current!.firstElementChild
+    if (!box) return onPlace()
+    function tell() {
+      // While the log is dragged the board waits for it to land.
+      if (drag.current) return
+      const { left, top, right, bottom } = box!.getBoundingClientRect()
+      onPlace!({ left, top, right, bottom, open })
+    }
+    tell()
+    const observer = new ResizeObserver(tell)
+    observer.observe(box)
+    observer.observe(area.current!)
+    return () => observer.disconnect()
+  }, [onPlace, docked, open, pos, mode])
   const sizeLabel = t(docked ? 'Log.restore' : 'Log.expand')
   return (
     <div
@@ -251,7 +276,7 @@ export function Journal({ room, reveal }: { room: Room; reveal: Reveal }) {
           className={
             docked
               ? 'panel h-full'
-              : 'pointer-events-auto absolute flex flex-col overflow-hidden rounded-2xl border border-[#405062] bg-[#101924]/97 shadow-[0_12px_44px_#0009] max-w-full w-[clamp(316px,24vw,364px)] max-h-[min(100%,660px)]'
+              : 'pointer-events-auto absolute flex flex-col overflow-hidden rounded-2xl border border-[#405062] bg-[#101924]/97 shadow-[0_12px_44px_#0009] max-w-full w-[clamp(316px,24vw,364px)] max-h-[min(100%,660px,var(--log-room,100%))]'
           }
         >
           <div
@@ -275,6 +300,7 @@ export function Journal({ room, reveal }: { room: Room; reveal: Reveal }) {
               onLostPointerCapture={() => {
                 drag.current = null
                 place('floating')
+                setPos((p) => ({ ...p }))
               }}
               onPointerMove={(e) => {
                 if (!drag.current || !e.currentTarget.hasPointerCapture(e.pointerId)) return

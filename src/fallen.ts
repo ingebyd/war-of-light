@@ -1,185 +1,247 @@
 import * as T from 'three'
-import { face } from './motion'
+import { face } from './motion.ts'
 import type { Side, Unit } from './match'
 
-// Pieces knocked out of the game stand in two columns at the edges of the view: the humans'
-// on the left, the orcs' on the right, each facing the viewer and filling from the bottom.
-// They are darkened and struck through, so they never read as pieces still in play. They live in a layer of their
-// own, drawn over the battle with its own camera and light, so they stay in place whatever
-// the map or the camera does. A narrow, portrait view has no room for them: the scoreboard
-// counts the losses there.
-export function fallenLayer() {
-  const layer = new T.Scene()
-  const lens = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 60)
-  lens.position.set(0, 5.5, 14)
+type Role = Unit['role']
+// One line of a side's casualty panel. The picture follows once its shaders are ready.
+export interface Loss {
+  role: Role
+  count: number
+  image?: string
+}
+export type Losses = Record<Side, Loss[]>
+
+// Top to bottom. The panel stands on its last line and grows upwards.
+const order: readonly Role[] = ['core', 'source', 'prism', 'mirror', 'shield']
+export function countLosses(army: readonly Unit[], units: readonly Unit[]): Losses {
+  const alive = new Set(units.map((u) => u.id))
+  const lost = army.filter((u) => !alive.has(u.id))
+  const list = (side: Side) =>
+    order
+      .map((role): Loss => ({ role, count: lost.filter((u) => u.side === side && u.role === role).length }))
+      .filter((l) => l.count)
+  return { human: list('human'), orc: list('orc') }
+}
+
+const pixels = 256
+
+// Photographs the knocked-out pieces for the casualty panels: the real models of this battle
+// under a studio light of their own, with the damage of the beam. Each side needs one picture
+// a role, taken on the first loss and kept until the board closes.
+export function fallenPortraits(renderer: T.WebGLRenderer, onReady: () => void) {
+  const lens = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 40)
+  lens.position.set(0, 3.6, 14)
   lens.lookAt(0, 0, 0)
   lens.updateMatrixWorld()
-  layer.add(new T.HemisphereLight(0xdfe8ff, 0x2a2420, 1.5))
-  const key = new T.DirectionalLight(0xfff1dc, 2.6)
-  key.position.set(-4, 9, 8)
-  layer.add(key)
-  const rim = new T.DirectionalLight(0x9fc4ff, 1.4)
-  rim.position.set(5, 4, -6)
-  layer.add(rim)
-
-  const height = 9
-  const gap = 0.92
-  const shown = new Map<T.Object3D, { side: Side; row: number }>()
-  const growing = new Map<T.Object3D, { t: number; size: number }>()
-  const sizes = new WeakMap<T.Object3D, number>()
+  const images = new Map<string, string>()
+  const asked = new Set<string>()
+  const ready: { key: string; role: Role; studio: T.Scene; glass: boolean }[] = []
   const size = new T.Vector2()
-  const strikes = new Map<T.Object3D, T.Mesh>()
-  const stroke = new T.PlaneGeometry(1, 1)
-  const ink = new T.MeshBasicMaterial({ map: brush(), depthTest: false, depthWrite: false, transparent: true })
-  const box = new T.Box3()
-  const corner = new T.Vector3()
-  const low = new T.Vector2()
-  const high = new T.Vector2()
-  // A knocked-out piece keeps its shape but loses its colour and glow.
-  function darken(obj: T.Object3D) {
-    obj.traverse((part) => {
-      if (!(part instanceof T.Mesh)) return
-      const dim = (m: T.Material) => {
-        // Mirror glass is a shader that paints the mountains: a dead mirror gets dull smoked glass.
-        if (m instanceof T.ShaderMaterial)
-          return new T.MeshStandardMaterial({ color: 0x1c2228, metalness: 0.55, roughness: 0.45, side: m.side })
-        const c = m.clone() as T.MeshStandardMaterial
-        c.color?.multiplyScalar(0.28)
-        if (c.emissive) c.emissiveIntensity *= 0.1
-        return c
-      }
-      part.material = Array.isArray(part.material) ? part.material.map(dim) : dim(part.material)
-    })
-  }
+  let closed = false
 
-  // The stroke runs corner to corner across the piece as the lens sees it, from bottom
-  // left to top right on the humans' side and mirrored on the orcs'.
-  function cross(line: T.Mesh, obj: T.Object3D, left: boolean) {
-    obj.updateMatrixWorld(true)
-    box.setFromObject(obj)
-    low.set(Infinity, Infinity)
-    high.set(-Infinity, -Infinity)
-    for (let i = 0; i < 8; i++) {
-      corner.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z)
-      corner.applyMatrix4(lens.matrixWorldInverse)
-      low.min(corner as unknown as T.Vector2)
-      high.max(corner as unknown as T.Vector2)
-    }
-    const w = high.x - low.x,
-      h = high.y - low.y
-    corner.set((low.x + high.x) / 2, (low.y + high.y) / 2, -10).applyMatrix4(lens.matrixWorld)
-    line.position.copy(corner)
-    line.quaternion.copy(lens.quaternion)
-    line.rotateZ((left ? 1 : -1) * Math.atan2(h, w))
-    line.scale.set(Math.hypot(w, h) * 1.08, Math.max(0.09, Math.min(w, h) * 0.16), 1)
-  }
-  function place(obj: T.Object3D, side: Side, row: number, width: number) {
-    const left = side === 'human'
-    const x = (left ? -1 : 1) * (width / 2 - 0.85)
-    const y = -height / 2 + 1.5 + row * gap
-    obj.position.set(x, y, 0)
-    const line = strikes.get(obj)
-    if (line) cross(line, obj, left)
+  function request(side: Side, role: Role, model: () => T.Object3D) {
+    const key = side + role
+    if (asked.has(key)) return
+    asked.add(key)
+    const obj = model()
+    const studio = lights()
+    studio.add(obj)
+    obj.visible = true
+    obj.position.set(0, 0, 0)
+    // Facing 2 is south, towards the lens. Mirrors and prisms sit on a diagonal of their
+    // cell: a quarter turn more shows their face.
+    face(obj, -Math.PI + (role === 'mirror' || role === 'prism' ? Math.PI / 4 : 0))
+    const glass = crackGlass(obj)
+    frame(lens, obj)
+    // New lights mean new shader programs. Building them aside keeps the battle smooth.
+    renderer
+      .compileAsync(studio, lens)
+      .catch(() => undefined)
+      .then(() => {
+        if (!closed) ready.push({ key, role, studio, glass })
+      })
   }
 
   return {
-    // fallen lists the models of the knocked-out pieces in the order they should stand.
-    set(fallen: { side: Side; role: Unit['role']; obj: T.Object3D }[]) {
-      const rows = { human: 0, orc: 0 }
-      const now = new Set<T.Object3D>()
-      for (const { side, role, obj } of fallen) {
-        if (!sizes.has(obj)) {
-          sizes.set(obj, obj.scale.x)
-          darken(obj)
-          const line = new T.Mesh(stroke, ink)
-          line.renderOrder = 10
-          strikes.set(obj, line)
-          layer.add(line)
-        }
-        strikes.get(obj)!.visible = true
-        const row = rows[side]++
-        if (obj.parent !== layer) layer.add(obj)
-        obj.visible = true
-        // Facing 2 is south, towards the lens: every fallen piece shows its front to the viewer.
-        // Mirrors and prisms sit on a diagonal of their cell: a quarter turn more shows their face.
-        face(obj, -Math.PI + (role === 'mirror' || role === 'prism' ? Math.PI / 4 : 0))
-        if (!shown.has(obj)) {
-          // A new arrival grows into its place instead of popping in.
-          growing.set(obj, { t: 0, size: sizes.get(obj)! * 0.78 })
-          obj.scale.setScalar(0.001)
-        }
-        shown.set(obj, { side, row })
-        now.add(obj)
-      }
-      for (const obj of [...shown.keys()]) {
-        if (now.has(obj)) continue
-        obj.visible = false
-        strikes.get(obj)!.visible = false
-        shown.delete(obj)
-        growing.delete(obj)
-      }
+    request,
+    image: (side: Side, role: Role) => images.get(side + role),
+    // Call right before the battle is drawn: the picture is taken on the same canvas, and the
+    // battle covers it within the frame.
+    update() {
+      const next = ready.shift()
+      if (!next) return
+      renderer.getSize(size)
+      const ratio = renderer.getPixelRatio()
+      const edge = Math.min(pixels, renderer.domElement.width, renderer.domElement.height)
+      const model = next.studio.children.at(-1)!
+      // The board hides every model it does not use.
+      model.visible = true
+      frame(lens, model)
+      renderer.setViewport(0, 0, edge / ratio, edge / ratio)
+      renderer.render(next.studio, lens)
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = pixels
+      const g = canvas.getContext('2d')!
+      const source = renderer.domElement
+      g.drawImage(source, 0, source.height - edge, edge, edge, 0, 0, pixels, pixels)
+      renderer.setViewport(0, 0, size.x, size.y)
+      if (!next.glass) scorch(g)
+      images.set(next.key, canvas.toDataURL())
+      model.visible = false
+      next.studio.clear()
+      onReady()
     },
-    update(dt: number) {
-      for (const [obj, grow] of growing) {
-        grow.t = Math.min(1, grow.t + dt / 0.7)
-        obj.scale.setScalar(grow.size * (1 - (1 - grow.t) ** 3))
-        if (grow.t === 1) growing.delete(obj)
-      }
-    },
-    render(renderer: T.WebGLRenderer) {
-      if (!shown.size) return
-      renderer.getDrawingBufferSize(size)
-      const aspect = size.x / size.y
-      if (aspect < 1.05) return
-      const width = height * aspect
-      lens.left = -width / 2
-      lens.right = width / 2
-      lens.top = height / 2
-      lens.bottom = -height / 2
-      lens.updateProjectionMatrix()
-      for (const [obj, { side, row }] of shown) place(obj, side, row, width)
-      const auto = renderer.autoClear
-      try {
-        renderer.autoClear = false
-        renderer.clearDepth()
-        renderer.render(layer, lens)
-      } finally {
-        renderer.autoClear = auto
-      }
+    dispose() {
+      closed = true
+      ready.length = 0
     },
   }
 }
 
-// A brush stroke in dark red with tapered ends and a dark edge, so it reads on snow and on stone.
-function brush() {
-  const canvas = document.createElement('canvas')
-  canvas.width = 512
-  canvas.height = 64
-  const g = canvas.getContext('2d')!
-  const shape = (inset: number) => {
+function lights() {
+  const studio = new T.Scene()
+  studio.add(new T.HemisphereLight(0xeaf1ff, 0x6b625c, 3))
+  const key = new T.DirectionalLight(0xfff2de, 3.6)
+  key.position.set(-4, 7, 9)
+  // Silver light grazing both edges lifts the silhouette off the dark plate.
+  const left = new T.DirectionalLight(0xcfe2ff, 3)
+  left.position.set(-8, 3, -4)
+  const right = new T.DirectionalLight(0xcfe2ff, 3.4)
+  right.position.set(8, 4, -3)
+  studio.add(key, left, right)
+  return studio
+}
+
+// Fit the lens to what it sees of the piece. Hints for the overhead camera are on another layer.
+function frame(lens: T.OrthographicCamera, obj: T.Object3D) {
+  const box = new T.Box3()
+  const point = new T.Vector3()
+  obj.updateMatrixWorld(true)
+  obj.traverseVisible((part) => {
+    if (!(part instanceof T.Mesh) || !part.layers.test(lens.layers)) return
+    const position = part.geometry.getAttribute('position')
+    const step = Math.max(1, Math.floor(position.count / 4000))
+    for (let i = 0; i < position.count; i += step)
+      box.expandByPoint(part.getVertexPosition(i, point).applyMatrix4(part.matrixWorld).applyMatrix4(lens.matrixWorldInverse))
+  })
+  const center = box.getCenter(new T.Vector3())
+  const reach = Math.max(box.max.x - box.min.x, box.max.y - box.min.y) * 0.53
+  lens.left = center.x - reach
+  lens.right = center.x + reach
+  lens.top = center.y + reach
+  lens.bottom = center.y - reach
+  lens.updateProjectionMatrix()
+}
+
+let cracks: T.MeshBasicMaterial | undefined
+// The cracks lie on the pane itself, so the frame and the ornaments in front of it stay whole.
+function crackGlass(obj: T.Object3D) {
+  const pane = obj.getObjectByName('Reflector') ?? obj.getObjectByName('Gateway')
+  if (!(pane instanceof T.Mesh)) return false
+  cracks ??= new T.MeshBasicMaterial({
+    map: crackTexture(),
+    transparent: true,
+    depthWrite: false,
+    side: T.DoubleSide,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+  })
+  // Portals have no texture coordinates of their own: spread the cracks over their outline.
+  let geometry = pane.geometry
+  if (!geometry.hasAttribute('uv')) {
+    geometry = geometry.clone()
+    geometry.computeBoundingBox()
+    const { min, max } = geometry.boundingBox!
+    const position = geometry.getAttribute('position')
+    const uv = new Float32Array(position.count * 2)
+    for (let i = 0; i < position.count; i++) {
+      uv[i * 2] = (position.getX(i) - min.x) / (max.x - min.x)
+      uv[i * 2 + 1] = (position.getY(i) - min.y) / (max.y - min.y)
+    }
+    geometry.setAttribute('uv', new T.BufferAttribute(uv, 2))
+  }
+  const layer = new T.Mesh(geometry, cracks)
+  layer.renderOrder = 5
+  pane.add(layer)
+  return true
+}
+
+// A repeatable scatter, so the same piece always breaks the same way.
+function dice(seed: number) {
+  return () => (seed = (seed * 16807) % 2147483647) / 2147483647
+}
+type Path = [number, number][]
+// Jagged rays from the point of impact, each with a fork or two.
+function fissures(x: number, y: number, rays: number, reach: number, random: () => number) {
+  const paths: { path: Path; width: number }[] = []
+  const run = (x: number, y: number, angle: number, length: number, width: number) => {
+    const path: Path = [[x, y]]
+    const steps = Math.max(3, Math.round(length / 38))
+    for (let i = 0; i < steps; i++) {
+      angle += (random() - 0.5) * 0.95
+      x += (Math.cos(angle) * length) / steps
+      y += (Math.sin(angle) * length) / steps
+      path.push([x, y])
+      if (width > 2 && i && random() < 0.3)
+        run(x, y, angle + (random() < 0.5 ? -1 : 1) * (0.5 + random() * 0.5), length * 0.42, width * 0.55)
+    }
+    paths.push({ path, width })
+  }
+  for (let i = 0; i < rays; i++)
+    run(x, y, ((i + random() * 0.55) / rays) * Math.PI * 2, reach * (0.6 + random() * 0.5), 4)
+  return paths
+}
+function trace(g: CanvasRenderingContext2D, paths: ReturnType<typeof fissures>, color: string, scale: number, shift = 0) {
+  g.strokeStyle = color
+  g.lineJoin = 'miter'
+  for (const { path, width } of paths) {
+    g.lineWidth = width * scale
     g.beginPath()
-    g.moveTo(6 + inset, 34)
-    g.bezierCurveTo(120, 14 + inset, 390, 12 + inset, 506 - inset, 28)
-    g.bezierCurveTo(400, 50 - inset, 130, 54 - inset, 6 + inset, 34)
-    g.closePath()
+    for (const [x, y] of path) g.lineTo(x + shift, y + shift)
+    g.stroke()
   }
-  g.fillStyle = 'rgba(20, 6, 6, 0.75)'
-  shape(0)
-  g.fill()
-  const paint = g.createLinearGradient(0, 12, 0, 54)
-  paint.addColorStop(0, '#e8503f')
-  paint.addColorStop(0.55, '#b7231a')
-  paint.addColorStop(1, '#7c120d')
-  g.fillStyle = paint
-  shape(5)
-  g.fill()
-  // Dry bristle streaks along the stroke.
-  g.globalCompositeOperation = 'destination-out'
-  for (let i = 0; i < 26; i++) {
-    const y = 20 + ((i * 37) % 26)
-    g.fillRect(60 + ((i * 97) % 360), y, 30 + ((i * 53) % 70), 1)
-  }
+}
+
+function crackTexture() {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 512
+  const g = canvas.getContext('2d')!
+  const paths = fissures(306, 232, 3, 300, dice(2024))
+  trace(g, paths, 'rgba(255,255,255,.8)', 1.5, 3)
+  trace(g, paths, 'rgba(12,18,27,.95)', 1.7)
   const texture = new T.CanvasTexture(canvas)
   texture.colorSpace = T.SRGBColorSpace
+  texture.anisotropy = 8
   return texture
+}
+
+// The hole a beam burns through armour: soot, a ragged dark wound and splits running from it.
+// Painted over the picture and only where the piece is.
+function scorch(g: CanvasRenderingContext2D) {
+  const random = dice(93)
+  const x = pixels * 0.56
+  const y = pixels * 0.47
+  g.globalCompositeOperation = 'source-atop'
+  const soot = g.createRadialGradient(x, y, 6, x, y, 46)
+  soot.addColorStop(0, 'rgba(8,6,6,.88)')
+  soot.addColorStop(0.45, 'rgba(14,10,9,.62)')
+  soot.addColorStop(1, 'rgba(14,10,9,0)')
+  g.fillStyle = soot
+  g.fillRect(0, 0, pixels, pixels)
+  const paths = fissures(x, y, 5, 58, random)
+  trace(g, paths, 'rgba(255,236,214,.3)', 0.55, 1.2)
+  trace(g, paths, 'rgba(6,5,6,.9)', 0.6)
+  g.fillStyle = '#050506'
+  g.strokeStyle = 'rgba(255,190,130,.28)'
+  g.lineWidth = 1.2
+  g.beginPath()
+  for (let i = 0; i < 13; i++) {
+    const r = 7 + random() * 7
+    g.lineTo(x + Math.cos((i / 13) * Math.PI * 2) * r, y + Math.sin((i / 13) * Math.PI * 2) * r)
+  }
+  g.closePath()
+  g.fill()
+  g.stroke()
+  g.globalCompositeOperation = 'source-over'
 }

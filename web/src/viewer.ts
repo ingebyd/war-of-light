@@ -13,7 +13,7 @@ import { battleAudio } from '../../src/battleAudio'
 import type { Point } from '../../src/optics'
 import { world } from '../../src/shapes'
 import opening from './opening'
-import { fallenLayer } from '../../src/fallen'
+import { countLosses, fallenPortraits, type Losses } from '../../src/fallen'
 import { index, abilities as abilityKinds, type Match, type Unit, type Action, type Side } from '../../src/match'
 
 const previewAngles: Record<
@@ -42,6 +42,7 @@ export async function viewer(
   grove?: GroveSource,
   map: ArenaMap = 'whitePass',
   races?: ArmyRaces,
+  onLosses?: (losses: Losses) => void,
 ) {
   const {
     scene,
@@ -169,7 +170,13 @@ export async function viewer(
   const observer = new ResizeObserver(resize)
   resize()
   observer.observe(canvas)
-  const fallen = fallenLayer()
+  // The page draws the casualty panels. The board counts the losses it has shown and takes the pictures.
+  let lost: Losses = { human: [], orc: [] }
+  const portraits = fallenPortraits(renderer, report)
+  function report() {
+    const list = (side: Side) => lost[side].map((loss) => ({ ...loss, image: portraits.image(side, loss.role) }))
+    onLosses?.({ human: list('human'), orc: list('orc') })
+  }
   let previous: Match | undefined
   // Turns that arrived while an earlier one was still on screen.
   let queue: Match[] = []
@@ -217,9 +224,8 @@ export async function viewer(
       step?.(delta)
     }
     if (!still) models.update(dt)
+    portraits.update()
     renderer.render(scene, flight && !overhead && previous?.id === 'preview' ? flight.camera : camera)
-    fallen.update(dt)
-    fallen.render(renderer)
     cast?.render(renderer, cast.clock.phase)
     follow?.()
   })
@@ -227,8 +233,10 @@ export async function viewer(
     step = undefined
     models.sync(m.units)
     // Every army starts with the classic set, so the missing ids are the knocked-out pieces.
-    const alive = new Set(m.units.map((u) => u.id))
-    fallen.set(opening.units.filter((u) => !alive.has(u.id)).map((u) => ({ side: u.side, role: u.role, obj: models.fallen(u) })))
+    lost = countLosses(opening.units, m.units)
+    for (const side of ['human', 'orc'] as const)
+      for (const { role } of lost[side]) portraits.request(side, role, () => models.fallen(side, role))
+    report()
     pulse.occupy(m.units)
     renderer.shadowMap.needsUpdate = true
   }
@@ -1264,6 +1272,7 @@ export async function viewer(
     },
     dispose: () => {
       cast?.dispose()
+      portraits.dispose()
       pulse.cancel(true)
       audio.dispose()
       models.clearFlight()

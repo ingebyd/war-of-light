@@ -372,19 +372,17 @@ export async function army(
     scene.add(obj)
     return obj
   }
-  // Models of knocked-out pieces for the fallen layer. They leave the battle scene, so sync never hides them.
-  const held = new Set<string>()
-  function fallen(u: DisplayUnit) {
-    const id = 'fallen:' + u.id
-    held.add(id)
-    return models.get(id) ?? add(id, u, u.race ?? races[u.side])
+  // A model that poses for the casualty panel. It leaves the battle scene and never returns.
+  function fallen(side: Side, role: Unit['role']) {
+    const id = 'fallen:' + side + role
+    return add(id, { id, side, role, at: [0, 0], facing: 2 }, races[side])
   }
   function sync(units: DisplayUnit[]) {
     clearFlight()
     snow.clear()
     carriers?.clear()
     byCell.clear()
-    for (const [id, m] of models) if (!held.has(id)) m.visible = false
+    for (const m of models.values()) m.visible = false
     for (const u of units) {
       const race = u.race ?? races[u.side]
       const key = race + u.role

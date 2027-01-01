@@ -42,7 +42,7 @@ import { Avatar, Journal } from './Journal'
 import { Outcome } from './Outcome'
 import { Toss } from './Toss'
 import { pairedModels } from '../models'
-import { loadTop, saveTop } from '../layout'
+import { loadTop, saveTop, type LogPlace } from '../layout'
 import { revealed } from '../reveal'
 import opening from '../opening'
 
@@ -436,6 +436,7 @@ export function Arena({
     [speed, setSpeed] = useState(1),
     [expanded, setExpanded] = useState(false)
   const stage = useRef<HTMLElement>(null)
+  const [log, placeLog] = useState<LogPlace>()
   function cameraMode(mode: 'free' | 'top' | 'reset') {
     setShowSpeed(false)
     setTop(mode === 'top')
@@ -578,6 +579,7 @@ export function Arena({
               assist={assist}
               onHelp={onHelp}
               pending={pending}
+              log={log}
               onHit={onHit}
               onSettled={onSettled}
             />
@@ -862,7 +864,7 @@ export function Arena({
             </div>
           </footer>
         </div>
-        {!hideJournal && <Journal room={shown} reveal={revealed(m, expired === m.id ? undefined : settled, landed)} />}
+        {!hideJournal && <Journal onPlace={placeLog} room={shown} reveal={revealed(m, expired === m.id ? undefined : settled, landed)} />}
         {yielding && surrender && !over && (
           <Modal title={t('Surrender.title')} close={() => setYielding(false)}>
             <p>

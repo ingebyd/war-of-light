@@ -1,7 +1,8 @@
 'use client'
 
 import type { GroveSource } from '../../../src/groveSource'
-import { homeMap } from '../../../src/arenaMap'
+import { homeMap, type ArenaMap } from '../../../src/arenaMap'
+import type { ArmyRace } from '../../../src/armyRaces'
 import {
   QueryClient,
   QueryClientProvider,
@@ -21,7 +22,7 @@ import { Deployment } from './Deployment'
 import { defaults, roomRequest, seriesOver, type Room } from '../model'
 import { useRouter, Link } from '../i18n/navigation'
 import opening from '../opening'
-import type { Side } from '../../../src/match'
+import type { Ability, Side } from '../../../src/match'
 import { playableRaces } from '../warriors'
 
 const preview: Room = {
@@ -45,6 +46,18 @@ const paintPreview: Room = {
   ...preview,
   arenaMap: 'foundry',
   heroes: { human: { race: 'orc', portrait: 1 }, orc: { race: 'orc', portrait: 0 } },
+}
+
+const arenaMaps: ArenaMap[] = ['whitePass', 'foundry', 'grove', 'veil', 'hollow']
+const lostInDemo = ['human9', 'human10', 'human11', 'human3', 'orc2', 'orc9', 'orc10', 'orc4', 'orc11']
+const powers: Record<ArmyRace, Ability> = { human: 'recalibrate', orc: 'crane', elf: 'roots', undead: 'cairn', beast: 'howl' }
+function lossesScene(left: string | null, right: string | null, map: string | null): Partial<Room> {
+  const race = (name: string | null, other: ArmyRace) => playableRaces.find((r) => r === name) ?? other
+  const human = race(left, 'human')
+  return {
+    arenaMap: arenaMaps.find((m) => m === map) ?? homeMap(human),
+    heroes: { human: { race: human, portrait: 0 }, orc: { race: race(right, 'orc'), portrait: 1 } },
+  }
 }
 
 interface Props {
@@ -145,15 +158,24 @@ function Content({ id, seat, spectator, grove, duel, coin }: Props) {
     : focus === 'countdown' || focus === 'losses'
       ? {
           ...preview,
+          ...(focus === 'losses' && lossesScene(params.get('race'), params.get('enemy'), params.get('map'))),
           options: { ...preview.options, moveLimit: 1 },
           // No beam on the board: the scene is about the clock. The losses scene knocks out
-          // two mirrors and a prism of the humans and one orc shield.
+          // mirrors, prisms and shields of both armies. &race, &enemy and &map pick the armies and the field.
           match: {
             ...opening,
             last: undefined,
+            // Medallions stand over the panels as in a real battle.
+            abilities:
+              focus === 'losses'
+                ? (['human', 'orc'] as const).map((side, i) => {
+                    const race = playableRaces.find((r) => r === params.get(i ? 'enemy' : 'race')) ?? side
+                    return { side, race, ability: powers[race], charge: 12 + 8 * i, need: 20, ready: !!i }
+                  })
+                : undefined,
             units:
               focus === 'losses'
-                ? opening.units.filter((u) => !['human9', 'human10', 'human11', 'orc2'].includes(u.id))
+                ? opening.units.filter((u) => !lostInDemo.includes(u.id))
                 : opening.units,
           },
           clients: { human: 'Codex', orc: 'Claude Code' },

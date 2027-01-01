@@ -28,6 +28,9 @@ import { Dropdown } from './Dropdown'
 import { BoardLoader } from './BoardLoader'
 import { markBoardReady } from '../model'
 import { AbilityMedallions } from './AbilityMedallions'
+import { Casualties } from './Casualties'
+import type { LogPlace } from '../layout'
+import type { Losses } from '../../../src/fallen'
 import { CastPicker } from './CastPicker'
 import type { viewer, Direction, MotionPiece, PreviewRole } from '../viewer'
 
@@ -51,8 +54,11 @@ export function Board({
   assist,
   onHelp,
   pending,
+  log,
 }: {
   match: Match
+  // Where the floating battle log stands, so the casualty panel keeps clear of it.
+  log?: LogPlace
   castRequest?: { race: ArmyRace }
   onRootPick?: (view: GalleryView) => void
   binding?: { bound: boolean; replay: boolean }
@@ -81,6 +87,7 @@ export function Board({
   const stopCasting = useCallback(() => setCasting(false), [])
   useEffect(() => setCasting(false), [match.id, match.ply])
   const [progress, setProgress] = useState(0)
+  const [losses, setLosses] = useState<Losses>()
   const [inspected, setInspected] = useState<DisplayUnit>()
   const race = inspected?.race ?? inspected?.side
   const team = human === orc || exhibit ? inspected?.side : undefined
@@ -134,6 +141,9 @@ export function Board({
           grove,
           map,
           { human, orc },
+          (next) => {
+            if (!closed) setLosses(next)
+          },
         )
         if (closed) {
           instance.dispose()
@@ -257,6 +267,7 @@ export function Board({
         casting={casting}
         onCast={() => setCasting((c) => !c)}
       />
+      {losses && !exhibit && <Casualties losses={losses} races={{ human, orc }} medals={!!match.abilities} seat={side} log={log} />}
       {inspected && race && (
         <aside
           ref={card}

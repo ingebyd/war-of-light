@@ -468,6 +468,11 @@
     "castHint": "Click to choose targets on the board. Esc cancels. Replaces the whole move, the cannon fires once.",
     "turn": "Replaces the whole move. The cannon fires once, as after a normal move."
   },
+  "Casualties": {
+    "title": "Losses",
+    "human": "Losses of the left player",
+    "orc": "Losses of the right player"
+  },
   "Piece": {
     "source": "Laser cannon",
     "core": "Citadel",
